@@ -1,0 +1,40 @@
+name: Deploy public review
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/deploy-review.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages-review
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'HthoReyy/om-hoa-landing-page-review' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - name: Check that every page is review-only
+        shell: bash
+        run: |
+          test -f site/index.html
+          if grep -rL --include='*.html' 'name="robots" content="noindex, nofollow"' site | grep -q .; then
+            echo 'Every review page must carry review-only robots metadata.' >&2
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
